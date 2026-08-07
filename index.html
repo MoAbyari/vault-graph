@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ meta.title }}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<div id="stage"></div>
+
+<div class="masthead">
+  <h1>{{ meta.title }}</h1>
+  <p class="counts">
+    <b>{{ node_count }}</b> nodes · <b>{{ link_count }}</b> edges · <b>{{ meta.tripleCount }}</b> triples
+    {%- if meta.warnings %} · <span class="flag-count">{{ meta.warnings|length }} flagged</span>{% endif %}
+  </p>
+</div>
+
+<div class="search">
+  <input id="search" type="search" placeholder="Search notes, CURIEs, definitions" autocomplete="off"
+         aria-label="Search the graph">
+  <div class="results" id="results" role="listbox"></div>
+</div>
+
+<nav class="rail" aria-label="Filters">
+  <section>
+    <h2>Layer</h2>
+    <div id="layer-filters"></div>
+  </section>
+  <section>
+    <h2>Predicate</h2>
+    <div id="predicate-filters"></div>
+  </section>
+</nav>
+
+<div class="controls">
+  <div class="seg" role="group" aria-label="Projection">
+    <button id="mode-3d" aria-pressed="true">3D</button>
+    <button id="mode-2d" aria-pressed="false">2D</button>
+  </div>
+  <button class="ghost" id="toggle-labels" aria-pressed="false">Labels</button>
+  <button class="ghost" id="reset-view">Reset</button>
+</div>
+
+<!-- The triple readout. Hover an edge and the store's own statement prints here. -->
+<div class="readout idle" id="readout" aria-live="polite">
+  <span class="tick">▚</span>
+  <span id="readout-body">Hover an edge to read its triple<span class="caret"></span></span>
+</div>
+
+<aside class="detail" id="detail" data-open="false" aria-label="Note detail">
+  <header>
+    <div class="eyebrow"><span class="swatch" id="detail-swatch">●</span><span id="detail-layer"></span></div>
+    <h2 id="detail-title"></h2>
+    <p class="iri" id="detail-iri"></p>
+    <button class="close" id="detail-close" aria-label="Close detail">✕</button>
+  </header>
+  <div class="scroll" id="detail-body"></div>
+</aside>
+
+<div class="notice" id="notice" data-show="false"></div>
+
+<script src="https://unpkg.com/three@0.148.0/build/three.min.js"></script>
+<script src="https://unpkg.com/three-spritetext@1.8.2/dist/three-spritetext.min.js"></script>
+<script src="https://unpkg.com/3d-force-graph@1.73.4/dist/3d-force-graph.min.js"></script>
+<script src="https://unpkg.com/force-graph@1.43.5/dist/force-graph.min.js"></script>
+<script src="/static/app.js" type="module"></script>
+</body>
+</html>

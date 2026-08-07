@@ -1,0 +1,72 @@
+# Everything that varies between vaults lives here. The projection is the seam:
+# change these two queries and you change what the graph *is*, without touching
+# any code. Delete this file entirely and the defaults below are what you get.
+
+source:
+  kind: vault-ld # vault-ld | wikilink | rdf
+  path: ./fixtures/Vault-LD Example
+  exclude:
+    - "**/.obsidian/**"
+    - "**/Templates/**"
+
+  # --- wikilink adapter only ------------------------------------------------
+  # base: "urn:vault:"
+  # frontmatter_predicates: true   # tier 1: frontmatter keys become predicates
+  # body_links: true               # tier 0: body links become vld:mentions
+  # markdown_links: true           # follow [text](./Target.md) as well as [[Target]]
+
+projection:
+  nodes: |
+    SELECT DISTINCT ?id ?label ?group ?description WHERE {
+      ?id a ?group .
+      OPTIONAL { ?id rdfs:label ?label }
+      OPTIONAL { ?id skos:prefLabel ?label }
+      OPTIONAL { ?id rdfs:comment ?description }
+      OPTIONAL { ?id skos:definition ?description }
+    }
+
+  edges: |
+    SELECT DISTINCT ?source ?predicate ?target WHERE {
+      ?source ?predicate ?target .
+      FILTER(isIRI(?target))
+      FILTER(?predicate != rdf:type)
+    }
+
+  # Structural bookkeeping, not knowledge.
+  hide_predicates:
+    - https://vault-ld.org/ns#path
+
+  include_dangling: true
+
+style:
+  title: Culinary Vault
+  node_color_by: layer # layer | group
+
+layout:
+  iterations: 120
+  seed: 7
+  scale: 320
+  cache: .vaultgraph/layout.json
+# --- Recipes for other shapes of vault ---------------------------------------
+#
+# Schema layer only (the ontology skeleton, no instances):
+#   edges: |
+#     SELECT ?source ?predicate ?target WHERE {
+#       VALUES ?predicate { rdfs:subClassOf rdfs:domain rdfs:range skos:broader }
+#       ?source ?predicate ?target .
+#     }
+#
+# Instances grouped by class, ignoring the ontology entirely:
+#   nodes: |
+#     SELECT ?id ?label ?group ?description WHERE {
+#       ?id a ?group . ?group a owl:Class .
+#       OPTIONAL { ?id rdfs:label ?label }
+#     }
+#
+# Two hops out from one subject — useful on a vault too big to draw whole:
+#   edges: |
+#     SELECT ?source ?predicate ?target WHERE {
+#       data:hummus (<>|!<>)* ?source .
+#       ?source ?predicate ?target .
+#       FILTER(isIRI(?target))
+#     }
