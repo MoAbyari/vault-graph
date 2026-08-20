@@ -380,10 +380,14 @@ Still unexercised in a browser:
 
 ## 8. Suggested order of work
 
-1. Fix the exclude-glob bug (§6.1) — it silently corrupts every ingest of a
-   real Obsidian vault, which is the main non-fixture use case.
-2. Open the app in a browser and work through §7. Expect to tune node sizing and
-   camera distance; those were guessed, not seen.
+> Items 3–7 are now planned in detail as milestone
+> [M1 — Trustworthy at any vault](docs/dev/M1-trustworthy-at-any-vault/MILESTONE.md);
+> that plan supersedes this list. Methodology: `DEVELOPMENT.md`.
+
+1. ~~Fix the exclude-glob bug (§6.1)~~ — done 2026-08-07.
+2. ~~Open the app in a browser and work through §7~~ — largely done 2026-08-07;
+   camera framing and label sizing were tuned as expected. See §7 for the short
+   list that still needs a real pointer and a large vault.
 3. Fix wiki-link path disambiguation (§6.2) — it is a spec **SHOULD** and a
    one-function change.
 4. Wire the reference-parity test into CI with a pinned Vault-LD checkout. It is

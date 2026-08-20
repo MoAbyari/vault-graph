@@ -12,6 +12,9 @@ venv/
 # uv (uv.lock stays tracked)
 .uv-cache/
 
+# vaultgraph layout cache (see graphview.yaml layout.cache)
+.vaultgraph/
+
 # Tool caches
 .pytest_cache/
 .ruff_cache/
@@ -24,3 +27,10 @@ venv/
 .idea/
 .vscode/
 *.swp
+
+# Planning
+docs/
+fixtures/
+
+# understand-anything knowledge-graph cache
+.ua/

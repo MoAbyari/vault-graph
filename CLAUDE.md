@@ -178,6 +178,14 @@ Run the ladder in order. Do not skip to the top.
 
 ---
 
+## Planning
+
+Work is structured milestone → phase → task as defined in `DEVELOPMENT.md`
+(four required sections on every item, UAT at phase level only, gaps with the
+ref-update rule). The active milestone lives under `docs/dev/`. Read
+`DEVELOPMENT.md` before planning or closing any work, and record lessons
+learned there.
+
 ## Definition of done
 
 A change is finished when: ruff is clean, all tests pass, the reference-parity
