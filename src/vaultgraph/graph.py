@@ -245,7 +245,7 @@ class GraphService:
         if record and record.body:
             from .render import render_markdown
 
-            body_html = render_markdown(record.body, self.ingest.notes)
+            body_html = render_markdown(record.body, self.ingest.notes, self.ingest.assets)
 
         return {
             "id": iri,

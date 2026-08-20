@@ -20,7 +20,7 @@ _md = MarkdownIt("commonmark", {"linkify": True, "html": False}).enable("table")
 _CODE = re.compile(r"(<code[^>]*>.*?</code>|<pre[^>]*>.*?</pre>)", re.DOTALL)
 
 
-def render_markdown(body: str, notes: dict) -> str:
+def render_markdown(body: str, notes: dict, assets: set[str] | frozenset[str] = frozenset()) -> str:
     by_name: dict[str, str] = {}
     for iri, record in notes.items():
         if record.path:
@@ -34,6 +34,10 @@ def render_markdown(body: str, notes: dict) -> str:
         display = html.escape(link.alias or link.name)
         target = by_name.get(link.name)
         if target is None:
+            # An attachment that exists is inert here (the panel shows notes,
+            # not files), but it is not an error and must not look like one.
+            if link.name in assets:
+                return f'<span class="wl wl--asset">{display}</span>'
             return (
                 f'<span class="wl wl--dangling" '
                 f'title="no note named {html.escape(link.name, quote=True)}">{display}</span>'

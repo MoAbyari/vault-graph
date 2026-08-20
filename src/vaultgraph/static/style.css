@@ -333,6 +333,8 @@ table.triples a:hover { text-decoration: underline; }
 .prose a.wl { color: var(--instance); text-decoration: none; border-bottom: 1px solid rgba(71, 200, 221, 0.3); }
 .prose a.wl:hover { border-bottom-color: var(--instance); }
 .prose .wl--dangling { color: var(--dangling); border-bottom: 1px dotted var(--dangling); cursor: help; }
+/* A real attachment: inert in the panel, but not an error — never red. */
+.prose .wl--asset { color: var(--muted); border-bottom: 1px dotted var(--line); }
 
 /* ── notices ───────────────────────────────────────────────────────────── */
 

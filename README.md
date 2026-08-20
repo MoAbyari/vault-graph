@@ -86,6 +86,11 @@ That last distinction matters and most graph views miss it. Vault-LD requires a
 tool to flag unresolved links rather than drop them (SPEC §5.6), so they are
 drawn, not hidden.
 
+Attachment embeds are not defects either: `![[diagram.png]]` resolves against
+every file in the vault, the way Obsidian resolves it. An embed whose file
+exists produces no node, no edge and no warning — only an embed naming a file
+the vault does not hold is flagged as dangling.
+
 ## Commands
 
 ```sh
@@ -125,7 +130,7 @@ tool emits for every note so the view can link a node back to its file.
 ## Tests
 
 ```sh
-uv run pytest -q                                   # 21 tests
+uv run pytest -q                                   # 24 tests
 VAULT_LD_REPO=../vault-ld uv run pytest -q         # + parity vs the reference exporter
 ```
 

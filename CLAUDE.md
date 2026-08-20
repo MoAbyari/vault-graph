@@ -33,7 +33,7 @@ uv run vaultgraph serve --config graphview.yaml --port 8000 --no-watch
 uv run vaultgraph check  "fixtures/Vault-LD Example"    # CI gate; exit 1 if flagged
 uv run vaultgraph export "fixtures/Vault-LD Example" --format turtle|nquads|json
 
-uv run pytest -q                                   # 21 tests
+uv run pytest -q                                   # 24 tests
 VAULT_LD_REPO=../vault-ld uv run pytest -q         # + reference-parity check
 uv run ruff check src tests --select F,E9          # keep clean
 ```
@@ -125,7 +125,7 @@ These are load-bearing. Changing one means changing a test and updating
 Run the ladder in order. Do not skip to the top.
 
 1. **`ruff check src tests --select F,E9`** — clean.
-2. **`uv run pytest -q`** — all 21 pass.
+2. **`uv run pytest -q`** — all 24 pass.
 3. **Reference parity** — `VAULT_LD_REPO=<checkout> uv run pytest -q`. This
    diffs the adapter's triples against Vault-LD's own `scripts/vault_to_rdf.py`
    on the example vault. If you touched `adapters/vault_ld.py` and this does

@@ -120,6 +120,20 @@ vocabularies, which is Vault-LD working as designed. Only a wiki link naming no
 participating note is a defect. These are now separate layers with separate
 colours, and `vaultgraph check` exits non-zero only on real problems.
 
+### Attachments are not dangling either
+
+The same lesson repeated on the first real Obsidian vault (AI-PKG, 1,709
+notes): 133 of its 188 "dangling" targets were `![[image.jpg]]` embeds whose
+files sit in `Assets/`. Obsidian resolves those against every file in the
+vault, so the `wikilink` adapter now does too — `IngestResult.assets` carries
+the names of all non-markdown files, a link that matches one produces **no
+edge, no ghost node and no warning** (the graph is a graph of notes; an
+attachment has nothing to say in it), and the detail panel renders it as a
+muted `wl--asset` span rather than a rose error. An embed whose file is
+genuinely absent still mints a dangling IRI and warns, per SPEC §5.6. The `!`
+embed marker is swallowed by the wiki-link grammar because it changes display,
+not reference.
+
 ### Three tiers of input
 
 | Tier | Input | Edges |
@@ -222,6 +236,13 @@ segment appears in any IRI.
 |---------|------|--------|
 | Vault-LD Example | `vault-ld` | 14 nodes, 11 links, 53 triples, 7 predicates, 0 flagged |
 | AI Coding Dictionary (69 real notes) | `wikilink` | 69 nodes, 675 links, 950 triples, 0 flagged |
+| AI-PKG (1,709-file Obsidian vault) | `wikilink` | 1,448 nodes, 290 links, 9,455 triples; 55 dangling and 313 collisions, all genuine |
+
+AI-PKG is the scale check: ingest ~1.2s, layout bakes inside the server's
+startup window, `/api/graph` is ~1MB and the browser renders all 1,448 nodes.
+Its 313 collisions are real — a triage workflow keeps same-named copies in
+`Triage/Contents/` and `Triage/Done/`, and identity-from-filename (SPEC §4.5)
+merges each pair into one node, which for that vault is arguably the truth.
 
 **Warnings fire correctly.** A note with `requiresIngredient: "[[Fava beans]]"`
 and an unmapped `spiceLevel:` key produces exactly one `dangling-link` and one

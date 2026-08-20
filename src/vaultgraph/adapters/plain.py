@@ -35,6 +35,7 @@ from .base import (
     IngestResult,
     NoteRecord,
     Warning,
+    asset_names,
     graph_name_for,
     iter_markdown,
 )
@@ -80,6 +81,11 @@ class WikilinkAdapter:
     def load(self) -> IngestResult:
         result = IngestResult(prefixes={"vld": VLD, "vault": self.base})
         files = iter_markdown(self.root, self.include, self.exclude)
+        # [[image.jpg]] pointing at a real attachment is a correct Obsidian
+        # embed, not a broken note link. It resolves here instead of minting a
+        # dangling IRI — but it makes no edge either, because the graph is a
+        # graph of notes and an attachment has nothing to say in it.
+        result.assets = asset_names(self.root, self.exclude)
 
         index: dict[str, str] = {}
         parsed = []
@@ -134,7 +140,7 @@ class WikilinkAdapter:
                             target = index.get(link.name)
                             if target:
                                 emit(predicate, NamedNode(target))
-                            else:
+                            elif link.name not in result.assets:
                                 result.warnings.append(
                                     Warning("dangling-link", rel, f"[[{link.name}]] resolves to nothing")
                                 )
@@ -152,7 +158,7 @@ class WikilinkAdapter:
                     target = index.get(link.name)
                     if target:
                         emit(VLD + "mentions", NamedNode(target))
-                    else:
+                    elif link.name not in result.assets:
                         result.warnings.append(
                             Warning("dangling-link", rel, f"[[{link.name}]] resolves to nothing")
                         )

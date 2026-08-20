@@ -13,7 +13,10 @@ from dataclasses import dataclass
 
 import yaml
 
-WIKILINK = re.compile(r"\[\[([^\[\]]+?)\]\]")
+# The optional '!' is Obsidian's embed marker. It changes how the target is
+# displayed, not what it refers to, so the grammar swallows it and resolution
+# treats [[X]] and ![[X]] identically.
+WIKILINK = re.compile(r"!?\[\[([^\[\]]+?)\]\]")
 FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n?", re.DOTALL)
 # Relative markdown links: [harness](./Harness.md). Not Obsidian's syntax, but
 # it is what a GitHub-first vault uses, and it means the same thing.

@@ -222,6 +222,44 @@ def test_wikilink_adapter_handles_relative_markdown_links(tmp_path):
     assert mentions[0].object.value.endswith("Harness")
 
 
+def test_wikilink_asset_embeds_are_not_dangling(tmp_path):
+    """[[image.jpg]] pointing at a file the vault holds is a correct Obsidian
+    embed. It must produce no edge, no ghost node and no warning — flagging it
+    buries the real broken links (invariant 7's lesson applied to attachments)."""
+    (tmp_path / "Assets").mkdir()
+    (tmp_path / "Assets" / "diagram.png").write_bytes(b"\x89PNG")
+    (tmp_path / "Note.md").write_text("# Note\n![[diagram.png]] and ![[gone.png]]\n")
+
+    config = Config()
+    config.source.kind = "wikilink"
+    config.source.path = tmp_path
+    result = adapters.build(config.source).load()
+
+    assert not any(o.value.endswith("diagram.png") for o in (q.object for q in result.quads))
+    dangling = [w for w in result.warnings if w.kind == "dangling-link"]
+    assert len(dangling) == 1 and "gone.png" in dangling[0].detail
+    assert any(iri.endswith("gone.png") for iri in result.dangling)
+
+
+def test_render_distinguishes_assets_from_dangling(tmp_path):
+    from vaultgraph.render import render_markdown
+
+    (tmp_path / "pic.png").write_bytes(b"\x89PNG")
+    (tmp_path / "Note.md").write_text("# Note\n![[pic.png]] ![[gone.png]]\n")
+
+    config = Config()
+    config.source.kind = "wikilink"
+    config.source.path = tmp_path
+    result = adapters.build(config.source).load()
+
+    html = render_markdown("![[pic.png]] ![[gone.png]]", result.notes, result.assets)
+    assert '<span class="wl wl--asset">pic.png</span>' in html
+    # The broken embed minted a dangling node, so it stays navigable — the
+    # link flies to the red node rather than pretending nothing is there.
+    assert 'data-iri="urn:vault:gone.png"' in html
+    assert "!" not in html.replace("<!", "")  # embed marker never leaks into prose
+
+
 def test_rdf_roundtrip_is_lossless(ingested, tmp_path):
     """vault -> Turtle -> store must be the same graph, which is what lets the
     server treat Markdown and RDF as two faces of one thing."""

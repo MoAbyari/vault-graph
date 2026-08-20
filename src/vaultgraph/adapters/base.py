@@ -57,6 +57,10 @@ class IngestResult:
     # IRIs a wiki link named but no note supplied. Distinct from external
     # vocabulary references like sdo:Recipe, which are correct, not broken.
     dangling: set[str] = field(default_factory=set)
+    # File names of non-note files the vault holds. Obsidian resolves
+    # [[image.jpg]] against these, so link resolution must too — otherwise
+    # every attachment embed reads as a broken link.
+    assets: set[str] = field(default_factory=set)
 
     def merge(self, other: "IngestResult") -> None:
         self.quads.extend(other.quads)
@@ -64,6 +68,7 @@ class IngestResult:
         self.warnings.extend(other.warnings)
         self.prefixes.update(other.prefixes)
         self.dangling |= other.dangling
+        self.assets |= other.assets
 
 
 class Adapter(Protocol):
@@ -89,6 +94,26 @@ def iter_markdown(root: Path, include: list[str], exclude: list[str]) -> list[Pa
             continue
         kept.append(path)
     return kept
+
+
+def asset_names(root: Path, exclude: list[str]) -> set[str]:
+    """Names of every non-markdown file in the vault, under the same exclusion
+    rules as the notes. Identity is the bare file name because that is the unit
+    Obsidian resolves [[image.jpg]] against, wherever the file lives."""
+    import pathspec
+
+    spec = pathspec.PathSpec.from_lines("gitignore", exclude)
+    names: set[str] = set()
+    for path in root.rglob("*"):
+        if not path.is_file() or path.suffix.lower() == ".md":
+            continue
+        rel = path.relative_to(root)
+        if any(part.startswith(".") for part in rel.parts):
+            continue
+        if spec.match_file(rel.as_posix()):
+            continue
+        names.add(path.name)
+    return names
 
 
 def graph_name_for(root: Path, path: Path) -> str:
