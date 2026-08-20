@@ -5,7 +5,7 @@
 source:
   kind: vault-ld # vault-ld | wikilink | rdf
   path: ./fixtures/Vault-LD Example
-  exclude:
+  exclude: # gitignore syntax
     - "**/.obsidian/**"
     - "**/Templates/**"
 

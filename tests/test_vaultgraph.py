@@ -191,6 +191,23 @@ def test_edge_query_is_configurable(ingested):
 # ── other adapters ───────────────────────────────────────────────────────────
 
 
+def test_exclude_matches_at_the_vault_root(tmp_path):
+    """The default excludes must catch a top-level Templates/ — PurePath.match
+    treats '**' as '*' before 3.13, which made root-level exclusion silently
+    fail while nested exclusion worked."""
+    (tmp_path / "Templates").mkdir()
+    (tmp_path / "Notes").mkdir()
+    (tmp_path / "Notes" / "real.md").write_text("# Real\n")
+    (tmp_path / "Templates" / "Daily.md").write_text("# Daily\n")
+
+    config = Config()
+    config.source.kind = "wikilink"
+    config.source.path = tmp_path
+    result = adapters.build(config.source).load()
+
+    assert sorted(n.path for n in result.notes.values() if n.path) == ["Notes/real.md"]
+
+
 def test_wikilink_adapter_handles_relative_markdown_links(tmp_path):
     (tmp_path / "Harness.md").write_text("---\ndescription: The wrapper.\n---\n# Harness\n")
     (tmp_path / "Agent.md").write_text("# Agent\nA [harness](./Harness.md) plus a model.\n")

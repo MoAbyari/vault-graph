@@ -254,47 +254,19 @@ the node count 14 → 15 and fired one SSE `reload` event.
 
 ## 6. Known issues
 
-### 6.1 Exclude patterns fail at the vault root — **confirmed bug**
+### 6.1 Exclude patterns fail at the vault root — **fixed 2026-08-07**
 
-`adapters/base.py::iter_markdown` uses `PurePath.full_match` when available and
-falls back to `PurePath.match`. `full_match` is Python 3.13+; on 3.12 the
-fallback silently changes semantics, because `match()` treats `**` as `*`.
+`iter_markdown` now matches excludes with `pathspec` (`"gitignore"` patterns,
+pathspec ≥ 1.1 — the `"gitwildmatch"` name is deprecated there), so `exclude`
+is plain gitignore syntax and `**/Templates/**` matches a top-level
+`Templates/` the same as a nested one. The old code used `PurePath.full_match`
+when available with a silent fallback to `PurePath.match`, whose `**` means
+`*` before Python 3.13 — exclusion worked at depth but not at the root.
+Covered by `test_exclude_matches_at_the_vault_root`; `exclude` is documented
+as gitignore syntax in `graphview.yaml`.
 
-Verified repro:
-
-```
-Templates/Daily.md            → NOT excluded   ✗ leaks through
-Notes/Sub/Templates/Nested.md → excluded       ✓
-```
-
-So exclusion works at depth but not at the root — the worst kind of
-inconsistency, because a top-level `Templates/` is the common case.
-
-**Suggested fix:** depend on `pathspec` and use gitignore semantics, which users
-already understand, then document `exclude` as gitignore syntax:
-
-```python
-import pathspec
-spec = pathspec.PathSpec.from_lines("gitwildmatch", exclude)
-if spec.match_file(rel.as_posix()):
-    continue
-```
-
-**Test to add:**
-
-```python
-def test_exclude_matches_at_the_vault_root(tmp_path):
-    (tmp_path / "Templates").mkdir()
-    (tmp_path / "Notes").mkdir()
-    (tmp_path / "Notes" / "real.md").write_text("# Real\n")
-    (tmp_path / "Templates" / "Daily.md").write_text("# Daily\n")
-    config = Config(); config.source.kind = "wikilink"; config.source.path = tmp_path
-    result = adapters.build(config.source).load()
-    assert sorted(n.path for n in result.notes.values() if n.path) == ["Notes/real.md"]
-```
-
-Note the hidden-directory guard (`part.startswith(".")`) already covers
-`.obsidian` independently, so that case is safe today.
+The hidden-directory guard (`part.startswith(".")`) still covers `.obsidian`
+independently of the patterns.
 
 ### 6.2 Wiki-link paths do not disambiguate (SPEC §4.4.1)
 

@@ -71,14 +71,19 @@ class Adapter(Protocol):
 
 
 def iter_markdown(root: Path, include: list[str], exclude: list[str]) -> list[Path]:
+    import pathspec
+
+    # gitignore semantics, because PurePath.match treats '**' as '*' on
+    # Python < 3.13 — which silently stopped exclusions matching at the vault
+    # root, the common place for a Templates/ folder.
+    spec = pathspec.PathSpec.from_lines("gitignore", exclude)
     seen: set[Path] = set()
     for pattern in include:
         seen.update(p for p in root.glob(pattern) if p.is_file())
     kept = []
     for path in sorted(seen):
         rel = path.relative_to(root)
-        if any(rel.full_match(pat) if hasattr(rel, "full_match") else rel.match(pat)
-               for pat in exclude):
+        if spec.match_file(rel.as_posix()):
             continue
         if any(part.startswith(".") for part in rel.parts):
             continue
