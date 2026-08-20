@@ -126,6 +126,11 @@ const nodeColor = (node) =>
 
 // Volume scales with degree, so a hub reads as a hub without swamping the view.
 const nodeVal = (node) => 1 + (node.degree || 0) * 0.6;
+// The library's default camera distance scales with node count, but our
+// positions are baked to the configured layout scale — frame against the
+// actual extent or a small graph starts cropped.
+const frameDistance = (data) =>
+  Math.max(300, 2.8 * Math.max(...data.nodes.map((n) => Math.max(Math.abs(n.x), Math.abs(n.y), Math.abs(n.z))), 1));
 const nodeRadius = (node) => 2.4 + Math.sqrt(node.degree || 0) * 1.2;
 const linkColor = (link) => state.predicateColor.get(link.predicate) || '#4a5268';
 
@@ -179,6 +184,7 @@ function build3D(data) {
     .onNodeHover((node) => node && showTripleForNode(node));
 
   if (state.labels) applyLabels(graph);
+  graph.cameraPosition({ x: 0, y: 0, z: frameDistance(data) });
   // Depth cue. Guarded because it needs the THREE global, and the CDN may not
   // have loaded it — the graph is still fully usable without fog.
   if (window.THREE) graph.scene().fog = new THREE.FogExp2(0x0e1018, 0.0016);
@@ -190,7 +196,7 @@ function build2D(data) {
     node.fx = node.x2;
     node.fy = node.y2;
   });
-  return ForceGraph()(stage)
+  const graph = ForceGraph()(stage)
     .backgroundColor('#0e1018')
     .graphData(data)
     .cooldownTicks(0)
@@ -213,6 +219,10 @@ function build2D(data) {
       ctx.textAlign = 'center';
       ctx.fillText(node.label, node.x, node.y + nodeRadius(node) + 6 / scale);
     });
+  // Baked coordinates are layout units, not pixels — fit them to the canvas or
+  // the first paint lands at whatever the default zoom happens to show.
+  setTimeout(() => graph.zoomToFit(0, 60), 0);
+  return graph;
 }
 
 function applyLabels(graph) {
@@ -221,8 +231,10 @@ function applyLabels(graph) {
     if (!state.labels) return null;
     const sprite = new SpriteText(node.label);
     sprite.color = '#c3cadb';
-    sprite.textHeight = 4;
-    sprite.position.y = nodeRadius(node) + 4;
+    // Sized against the ~2.8x-extent camera distance; smaller is unreadable
+    // at first paint.
+    sprite.textHeight = 7;
+    sprite.position.y = nodeRadius(node) + 6;
     return sprite;
   });
 }
@@ -414,7 +426,7 @@ el('reset-view').addEventListener('click', () => {
   state.hiddenPredicates.clear();
   buildFilters();
   rebuild();
-  if (state.mode === '3d') state.graph.cameraPosition({ x: 0, y: 0, z: 900 }, { x: 0, y: 0, z: 0 }, 800);
+  if (state.mode === '3d') state.graph.cameraPosition({ x: 0, y: 0, z: frameDistance(visible()) }, { x: 0, y: 0, z: 0 }, 800);
   else state.graph.zoomToFit(700, 60);
 });
 

@@ -342,24 +342,39 @@ a graph swap.
 
 ## 7. Unverified surface
 
-**The 3D view has never rendered.** The build sandbox could not reach unpkg, so
-the CDN scripts never loaded. Everything below is written but unexercised in a
-browser, and is the first thing a follow-up agent should check:
+**Verified in a real browser on 2026-08-07** (headless Chrome driven over CDP,
+macOS, against the vault-ld example vault — screenshots inspected, console
+clean):
 
-- Camera framing and initial zoom; whether `nodeRelSize(3)` + `nodeVal` produce
-  sensible sphere sizes at both fixture scales.
-- `focusOn()` — the fly-to on node select, in both 3D (`cameraPosition`) and 2D
-  (`centerAt` + `zoom`).
-- The **2D/3D toggle**, which tears down and rebuilds the graph instance.
-- Sprite labels (`three-spritetext`) and the `nodeThreeObjectExtend` path.
-- `THREE.FogExp2` depth cue — guarded behind `window.THREE`, so it may simply
-  be absent rather than erroring.
-- The `three@0.148.0` UMD pin actually loading alongside
-  `3d-force-graph@1.73.4` and `force-graph@1.43.5`.
-- Window resize handling and `zoomToFit` on reset.
-- SSE reconnection after a server restart.
-- Detail-panel wiki-link navigation and the triple readout on edge hover.
+- All four CDN pins load together: `three@0.148.0` UMD alongside
+  `3d-force-graph@1.73.4`, `force-graph@1.43.5`, `three-spritetext@1.8.2`.
+  `window.THREE` is present, so the `FogExp2` depth cue is active.
+- The 3D view renders, coloured by layer, with the legend, filters, and the
+  idle triple readout.
+- **Initial camera framing was wrong as predicted.** The library's default
+  camera distance scales with node count, while positions are baked to the
+  configured `layout.scale` — a small graph started cropped. `build3D` now
+  frames at 2.8× the baked extent (`frameDistance`), and Reset reuses the same
+  computation instead of a hardcoded z=900.
+- The **2D/3D toggle** works both ways. 2D had the same cropping problem — only
+  Reset called `zoomToFit` — so `build2D` now fits on first paint
+  (`zoomToFit(0, 60)` after construction).
+- Sprite labels (`nodeThreeObjectExtend` path) render; `textHeight` was raised
+  4 → 7 to be readable at the framing distance. 2D canvas labels render.
+- Search → result click → fly-to (`focusOn`) → detail panel, in both modes:
+  rendered body HTML, in-app wiki links, asserts/backlinks tables with
+  per-file provenance all correct.
+
+Still unexercised in a browser:
+
+- The triple readout on actual edge hover (needs a real pointer; only the idle
+  state and node-hover path were seen).
+- Window resize handling.
+- SSE reconnection after a server restart (live reload itself is verified:
+  adding a note pushed one `reload` event and the node count moved 14 → 15).
 - Mobile / narrow-viewport layout (`@media (max-width: 860px)`).
+- Browser behaviour at the 2,000-node benchmark scale — only the 14-node
+  fixture has been rendered.
 
 ---
 
