@@ -12,6 +12,8 @@
 <body>
 
 <div id="stage"></div>
+<!-- Node tooltip. Owned by app.js, not the graph libraries, so it can wait for the pointer to settle. -->
+<div class="tip" id="tip" data-show="false" role="tooltip"></div>
 
 <div class="masthead">
   <h1>{{ meta.title }}</h1>
@@ -54,6 +56,8 @@
 </div>
 
 <aside class="detail" id="detail" data-open="false" aria-label="Note detail">
+  <div class="detail-resize" id="detail-resize" role="separator" aria-orientation="vertical"
+       aria-label="Resize detail panel" tabindex="0"></div>
   <header>
     <div class="eyebrow"><span class="swatch" id="detail-swatch">●</span><span id="detail-layer"></span></div>
     <h2 id="detail-title"></h2>
