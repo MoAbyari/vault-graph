@@ -45,7 +45,7 @@ style:
 layout:
   iterations: 120
   seed: 7
-  scale: 320
+  link_length: 28 # median edge length; the graph's extent follows from it
   cache: .vaultgraph/layout.json
 # --- Recipes for other shapes of vault ---------------------------------------
 #

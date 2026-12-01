@@ -112,6 +112,21 @@ seconds on a 2,000-node synthetic vault. igraph's C Fruchterman-Reingold does
 the same work in 2.13s — a 19× improvement. networkx remains as a fallback so
 igraph is optional, not required.
 
+**Edge length is fixed; extent is not** (changed 2026-12-01). The first version
+stretched every layout to a fixed 320-unit extent. That failed both ways: the
+14-node fixture got 126-unit edges (~30 node radii), while AI-PKG (1,317 of
+1,448 notes unlinked) spent the extent on loose notes and crushed its clusters
+to 2-unit edges in 2D. Now each connected component is laid out alone, scaled so
+its median edge is `layout.link_length` (28), and the pieces are packed largest
+first along an outward spiral. The client frames, fogs and labels against the
+resulting extent instead of assuming one. The cache key includes the layout
+parameters and a `LAYOUT_VERSION`, so changing either rebakes. The 3D spiral's
+height and angle must come from independent sequences (R2 constants). Taking
+both from the golden ratio correlated them and laid every unlinked note on one
+curved sheet (fixed in `LAYOUT_VERSION` 3). Side effect: a
+faster bake on AI-PKG (1.27s cold, against 2.13s), because FR runs on small
+components instead of the whole graph.
+
 ### `external` is not `dangling`
 
 The first pass painted `sdo:Recipe`, `sdo:CreativeWork`, and `xsd:integer` as
@@ -355,7 +370,9 @@ clean):
   camera distance scales with node count, while positions are baked to the
   configured `layout.scale` — a small graph started cropped. `build3D` now
   frames at 2.8× the baked extent (`frameDistance`), and Reset reuses the same
-  computation instead of a hardcoded z=900.
+  computation instead of a hardcoded z=900. (`layout.scale` has since been
+  replaced by `layout.link_length`, so the extent varies with the vault;
+  `frameDistance` already measures it rather than assuming it.)
 - The **2D/3D toggle** works both ways. 2D had the same cropping problem — only
   Reset called `zoomToFit` — so `build2D` now fits on first paint
   (`zoomToFit(0, 60)` after construction).

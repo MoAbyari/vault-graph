@@ -73,7 +73,9 @@ class StyleConfig(BaseModel):
 class LayoutConfig(BaseModel):
     iterations: int = 120
     seed: int = 7
-    scale: float = 320.0
+    # Target median edge length, in layout units. The graph's overall extent
+    # follows from this and the vault's size; it is not configured directly.
+    link_length: float = 28.0
     cache: Path | None = Path(".vaultgraph/layout.json")
 
 
