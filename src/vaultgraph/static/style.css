@@ -253,6 +253,32 @@ button, input { font: inherit; color: inherit; }
   flex-direction: column;
 }
 .detail[data-open="true"] { transform: none; }
+/* Drag target straddling the panel's left border; wider than it looks. */
+.detail-resize {
+  position: absolute;
+  top: 0; bottom: 0; left: -4px;
+  width: 8px;
+  z-index: 1;
+  cursor: col-resize;
+  touch-action: none;
+}
+.detail-resize::after {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0; left: 3px;
+  width: 2px;
+  background: transparent;
+  transition: background 120ms;
+}
+.detail-resize:hover::after,
+.detail-resize:focus-visible::after,
+body.resizing .detail-resize::after { background: var(--line-bright); }
+.detail-resize:focus-visible { outline: none; }
+.detail[data-open="false"] .detail-resize { display: none; }
+/* While dragging: no text selection, no slide transition fighting the pointer,
+   and the cursor holds even when the pointer outruns the handle. */
+body.resizing { user-select: none; cursor: col-resize; }
+body.resizing .detail { transition: none; }
 .detail header {
   padding: 18px 20px 14px;
   border-bottom: 1px solid var(--line);
@@ -336,6 +362,26 @@ table.triples a:hover { text-decoration: underline; }
 /* A real attachment: inert in the panel, but not an error — never red. */
 .prose .wl--asset { color: var(--muted); border-bottom: 1px dotted var(--line); }
 
+/* ── node tooltip ──────────────────────────────────────────────────────── */
+
+.tip {
+  position: fixed;
+  z-index: 7;
+  max-width: 300px;
+  padding: 8px 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  font-size: 12px;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 120ms, visibility 0s 120ms;
+}
+.tip[data-show="true"] { opacity: 1; visibility: visible; transition: opacity 120ms; }
+.tip-curie { color: var(--muted); font-size: 11px; }
+.tip-description { color: var(--ink-dim); margin-top: 4px; }
+
 /* ── notices ───────────────────────────────────────────────────────────── */
 
 .notice {
@@ -361,6 +407,7 @@ table.triples a:hover { text-decoration: underline; }
   .rail { display: none; }
   .search { width: 60vw; left: auto; right: 20px; transform: none; }
   :root { --detail: 100vw; }
+  .detail-resize { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

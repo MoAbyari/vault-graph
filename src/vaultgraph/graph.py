@@ -179,9 +179,16 @@ class GraphService:
 
     def _layout(self, nodes: dict, links: list[dict]) -> dict[str, dict]:
         cfg = self.config.layout
+        # The layout parameters are part of the key: a cache baked under other
+        # settings (or an older algorithm) must not be served as current.
         signature = hashlib.sha256(
             json.dumps(
-                [sorted(nodes), [(l["source"], l["predicate"], l["target"]) for l in links]],
+                [
+                    LAYOUT_VERSION,
+                    [cfg.link_length, cfg.iterations, cfg.seed],
+                    sorted(nodes),
+                    [(l["source"], l["predicate"], l["target"]) for l in links],
+                ],
                 sort_keys=True,
             ).encode()
         ).hexdigest()
@@ -202,9 +209,9 @@ class GraphService:
 
         positions: dict[str, dict] = {}
         if graph.number_of_nodes():
-            three, two = _spring(graph, cfg)
-            three = _rescale(three, cfg.scale)
-            two = _rescale(two, cfg.scale)
+            random.seed(cfg.seed)
+            three = _packed_layout(graph, cfg, dim=3)
+            two = _packed_layout(graph, cfg, dim=2)
             for iri in nodes:
                 x, y, z = three[iri]
                 fx, fy = two[iri]
@@ -273,8 +280,54 @@ class GraphService:
         }
 
 
-def _spring(graph: nx.Graph, cfg) -> tuple[dict, dict]:
-    """Force-directed positions in 3D and 2D.
+# Bump when the algorithm changes, so caches baked by the old one are rebuilt.
+LAYOUT_VERSION = 3
+
+
+def _packed_layout(graph: nx.Graph, cfg, dim: int) -> dict:
+    """Positions in which an edge has the same length at any vault size.
+
+    Scaling the whole layout to a fixed extent fails both ways: a 14-node vault
+    stretched its edges to ~30 node radii, while AI-PKG (1,317 of 1,448 nodes
+    unlinked) spent the extent on loose notes and crushed its clusters to 2
+    units. So each connected component is laid out alone, scaled so its median
+    edge is `link_length`, and the pieces are packed around the largest one.
+    The extent then follows the content.
+    """
+    link = cfg.link_length
+    # A note's personal space: lone notes sit ~0.7 link lengths apart, close
+    # enough to read as a field, far enough not to touch.
+    clearance, gap = 0.25 * link, 0.2 * link
+
+    pieces = []
+    for component in sorted(nx.connected_components(graph), key=len, reverse=True):
+        names = sorted(component)
+        if len(names) == 1:
+            coords = np.zeros((1, dim))
+        else:
+            coords = _spring(graph.subgraph(names), names, cfg, dim)
+            index = {name: i for i, name in enumerate(names)}
+            lengths = [
+                np.linalg.norm(coords[index[u]] - coords[index[v]])
+                for u, v in graph.subgraph(names).edges()
+            ]
+            median = float(np.median(lengths)) if lengths else 0.0
+            if median > 1e-9:
+                coords = coords * (link / median)
+            coords = coords - coords.mean(axis=0)
+        radius = float(np.linalg.norm(coords, axis=1).max()) + clearance
+        pieces.append((names, coords, radius))
+
+    centres = _pack([radius for _, _, radius in pieces], dim, gap, step=2 * clearance + gap)
+    positions = {}
+    for (names, coords, _), centre in zip(pieces, centres):
+        for name, point in zip(names, coords + centre):
+            positions[name] = point
+    return positions
+
+
+def _spring(graph: nx.Graph, names: list[str], cfg, dim: int) -> np.ndarray:
+    """Force-directed positions for one connected component, rows in `names` order.
 
     igraph's Fruchterman-Reingold is a C implementation and roughly 17x faster
     than networkx's Python one — on a 2,000-node vault that is 2.3s against
@@ -284,32 +337,56 @@ def _spring(graph: nx.Graph, cfg) -> tuple[dict, dict]:
     try:
         import igraph
     except ImportError:
-        return (
-            nx.spring_layout(
-                graph, dim=3, seed=cfg.seed, iterations=cfg.iterations,
-                k=1.4 / math.sqrt(max(graph.number_of_nodes(), 1)),
-            ),
-            nx.spring_layout(graph, dim=2, seed=cfg.seed, iterations=cfg.iterations),
-        )
+        layout = nx.spring_layout(graph, dim=dim, seed=cfg.seed, iterations=cfg.iterations)
+        return np.array([layout[name] for name in names], dtype=float)
 
-    order = list(graph.nodes())
-    position_of = {name: index for index, name in enumerate(order)}
-    ig = igraph.Graph(n=len(order))
+    position_of = {name: index for index, name in enumerate(names)}
+    ig = igraph.Graph(n=len(names))
     ig.add_edges([(position_of[u], position_of[v]) for u, v in graph.edges()])
-    random.seed(cfg.seed)
-    three = ig.layout_fruchterman_reingold_3d(niter=cfg.iterations * 2)
-    two = ig.layout_fruchterman_reingold(niter=cfg.iterations * 2)
-    return (
-        {name: np.array(three[i], dtype=float) for i, name in enumerate(order)},
-        {name: np.array(two[i], dtype=float) for i, name in enumerate(order)},
-    )
+    if dim == 3:
+        layout = ig.layout_fruchterman_reingold_3d(niter=cfg.iterations * 2)
+    else:
+        layout = ig.layout_fruchterman_reingold(niter=cfg.iterations * 2)
+    return np.array(layout.coords, dtype=float)
 
 
-def _rescale(positions: dict, scale: float) -> dict:
-    array = np.array(list(positions.values()), dtype=float)
-    span = np.abs(array).max() or 1.0
-    array = array / span * scale
-    return {key: array[i] for i, key in enumerate(positions)}
+def _pack(radii: list[float], dim: int, gap: float, step: float) -> np.ndarray:
+    """Greedy packing of discs (2D) or balls (3D), largest first, around the origin.
+
+    Candidates walk outward along an even spiral (Vogel in 2D; in 3D a ball
+    lattice whose height and angle come from the two independent R2
+    low-discrepancy constants); each piece takes the first spot clear of every
+    placed one. The walk never rewinds, which keeps this linear in candidates at the
+    cost of a few unfilled gaps — invisible at the scale where it matters.
+    """
+    golden = math.pi * (3 - math.sqrt(5))
+    placed = np.zeros((0, dim))
+    placed_radii = np.zeros(0)
+    centres = []
+    k = 0
+    for radius in radii:
+        while True:
+            if dim == 2:
+                rho = step * 0.55 * math.sqrt(k)
+                candidate = np.array([rho * math.cos(k * golden), rho * math.sin(k * golden)])
+            else:
+                # Height and angle must be independent sequences. Taking both
+                # from the golden ratio (golden angle = 2*pi*(1 - 1/phi)) locks
+                # them together and every point lands on one curved sheet.
+                rho = step * 0.62 * k ** (1 / 3)
+                z = 1 - 2 * ((k * 0.7548776662466927) % 1)
+                theta = 2 * math.pi * ((k * 0.5698402909980532) % 1)
+                ring = math.sqrt(max(0.0, 1 - z * z))
+                candidate = rho * np.array([ring * math.cos(theta), ring * math.sin(theta), z])
+            k += 1
+            if not len(placed) or np.all(
+                np.linalg.norm(placed - candidate, axis=1) >= placed_radii + radius + gap
+            ):
+                break
+        placed = np.vstack([placed, candidate])
+        placed_radii = np.append(placed_radii, radius)
+        centres.append(candidate)
+    return np.array(centres)
 
 
 def _value(solution, name: str) -> str | None:

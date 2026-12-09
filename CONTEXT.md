@@ -112,6 +112,21 @@ seconds on a 2,000-node synthetic vault. igraph's C Fruchterman-Reingold does
 the same work in 2.13s — a 19× improvement. networkx remains as a fallback so
 igraph is optional, not required.
 
+**Edge length is fixed; extent is not** (changed 2026-12-01). The first version
+stretched every layout to a fixed 320-unit extent. That failed both ways: the
+14-node fixture got 126-unit edges (~30 node radii), while AI-PKG (1,317 of
+1,448 notes unlinked) spent the extent on loose notes and crushed its clusters
+to 2-unit edges in 2D. Now each connected component is laid out alone, scaled so
+its median edge is `layout.link_length` (28), and the pieces are packed largest
+first along an outward spiral. The client frames, fogs and labels against the
+resulting extent instead of assuming one. The cache key includes the layout
+parameters and a `LAYOUT_VERSION`, so changing either rebakes. The 3D spiral's
+height and angle must come from independent sequences (R2 constants). Taking
+both from the golden ratio correlated them and laid every unlinked note on one
+curved sheet (fixed in `LAYOUT_VERSION` 3). Side effect: a
+faster bake on AI-PKG (1.27s cold, against 2.13s), because FR runs on small
+components instead of the whole graph.
+
 ### `external` is not `dangling`
 
 The first pass painted `sdo:Recipe`, `sdo:CreativeWork`, and `xsd:integer` as
@@ -168,6 +183,60 @@ exception** (IBM Plex Mono throughout, Plex Sans only for note bodies).
 The signature element is the **triple readout** along the bottom: hovering an
 edge prints the actual statement in Turtle syntax, tying what you are looking
 at to what the store actually holds.
+
+### Selection: lineage, not component; clicks owned by the app
+
+Added 2026-12-01.
+
+- **Highlight = directed lineage.** A selection keeps lit what the node reaches
+  by following edges forward, plus what reaches it, and only the edges on those
+  paths. The undirected connected component was rejected: in a real vault
+  that component is usually the whole graph, so dimming would show nothing.
+  Dimming is a colour accessor with alpha. 3D multiplies colour alpha into
+  material opacity, so no node objects are rebuilt, and label sprites are
+  dimmed in place.
+- **Fly-to frames two hops, undirected**, into the band the detail panel leaves
+  uncovered, and **views the node from outside the graph**: the camera sits on
+  the line from the centre through the node, so a node on the far side comes
+  to the front with its neighbours behind it. (Keeping the current direction
+  was tried and rejected: it left far-side nodes buried.) The motion **orbits**:
+  the view direction is slerped about the target, rather than using the
+  library's straight-line position tween, which cut through the graph. The
+  pattern is taken from aicodingdictionary.com, which does the same with
+  `camera-controls`' `setLookAt`. Any pointer or wheel input cancels the flight.
+- **Lights are app-set, in literal units.** 3d-force-graph passes pi-scaled
+  light intensities and sets `useLegacyLights = false` to cancel the pi, but
+  that switch only exists from three r150. On the pinned r148 the intensities
+  apply literally, so its defaults (and a first fix in pi units) clipped amber
+  to yellow. Measured, not guessed: ambient 0.7 + directional 0.3 renders the lit
+  face at 0.97x the layer colour and the shadow side at 0.68x. Spheres use 32
+  segments, because r148's Lambert shades per vertex and the default 8 showed
+  facets.
+- **Depth fade, not camera fog.** Linear fog re-anchored every frame to the
+  camera's distance from its target: nearer than 0.85x of it is full colour,
+  fading to nothing at 2.1x. Exponential fog from the camera dimmed the whole
+  AI-PKG overview, front included, to ~85%. The reference site fades relative
+  to a focal depth the same way.
+- **Occlusion is handled three ways.** (1) The fly-to direction is the
+  clearest of 64 candidates: each is scored by the nodes sitting between the
+  camera and the selection, preferring outward and small turns. Outward alone
+  ran straight through neighbours inside a cluster. (2) The selected node and
+  its ring draw last with depth testing off (`renderOrder` 20/21, above the
+  library's links at 10), so the selection can never be hidden. (3) Dimmed
+  materials stop writing depth and lit nodes are opaque, so a faint unrelated
+  node can no longer erase a lit edge behind it.
+- **Dragging keeps everything attached.** Links follow a node only while the
+  engine ticks, and `cooldownTicks(0)` stopped it after one, so it now runs
+  for the length of a drag. Every node is pinned, so ticking redraws without
+  moving anything. The ring tracks the node's scene object every frame.
+- **The app, not the libraries, decides what a click is.** Both libraries treat
+  *any* pointer movement during a press as a drag and drop the click (3D also
+  reports hover as null mid-press). A 1 px tremor lost the selection. The stage
+  listens in the capture phase and records the hovered node at
+  `pointerdown`; a release within 6 px selects it. `onNodeClick` is
+  deliberately unset so nothing fires twice.
+- **The tooltip is app-owned** (`#tip`), not `nodeLabel`, because the libraries
+  show theirs on the first frame of hover with no way to delay it.
 
 ---
 
@@ -348,22 +417,33 @@ clean):
 
 - All four CDN pins load together: `three@0.148.0` UMD alongside
   `3d-force-graph@1.73.4`, `force-graph@1.43.5`, `three-spritetext@1.8.2`.
-  `window.THREE` is present, so the `FogExp2` depth cue is active.
+  `window.THREE` is present, so the `FogExp2` depth cue is active. (Since
+  replaced by a linear depth fade anchored to the camera target — see §3,
+  *Selection*.)
 - The 3D view renders, coloured by layer, with the legend, filters, and the
   idle triple readout.
 - **Initial camera framing was wrong as predicted.** The library's default
   camera distance scales with node count, while positions are baked to the
   configured `layout.scale` — a small graph started cropped. `build3D` now
   frames at 2.8× the baked extent (`frameDistance`), and Reset reuses the same
-  computation instead of a hardcoded z=900.
+  computation instead of a hardcoded z=900. (`layout.scale` has since been
+  replaced by `layout.link_length`, so the extent varies with the vault;
+  `frameDistance` already measures it rather than assuming it.)
 - The **2D/3D toggle** works both ways. 2D had the same cropping problem — only
   Reset called `zoomToFit` — so `build2D` now fits on first paint
   (`zoomToFit(0, 60)` after construction).
 - Sprite labels (`nodeThreeObjectExtend` path) render; `textHeight` was raised
   4 → 7 to be readable at the framing distance. 2D canvas labels render.
+  (Now 4.5, sized against the 28-unit edge length so neighbouring labels do
+  not collide.)
 - Search → result click → fly-to (`focusOn`) → detail panel, in both modes:
   rendered body HTML, in-app wiki links, asserts/backlinks tables with
   per-file provenance all correct.
+- **2026-12-01, selection UX, both modes:** lineage dimming, selection ring,
+  neighbourhood framing beside the panel, search kept on a result pick and
+  cleared on a canvas click, a canvas click with a 3 px drag mid-press still
+  selecting, and the tooltip hidden at 120 ms and shown by 620 ms of hover.
+  Driven over CDP with synthetic pointer events; console clean.
 
 Still unexercised in a browser:
 

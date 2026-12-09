@@ -168,6 +168,34 @@ def test_every_node_has_baked_3d_and_2d_positions(service):
         assert {"x", "y", "z", "x2", "y2"} <= node.keys()
 
 
+def test_layout_holds_edge_length_and_keeps_pieces_apart():
+    """Edge length is the invariant, not extent: a tiny vault must not stretch its
+    edges to fill a fixed box, and unlinked notes must not collapse onto a cluster."""
+    import math
+
+    import networkx as nx
+
+    from vaultgraph.graph import _packed_layout
+
+    graph = nx.Graph()
+    graph.add_edges_from([("hub", f"leaf{i}") for i in range(6)])  # a star
+    graph.add_edge("a", "b")  # a pair
+    graph.add_nodes_from(f"lone{i}" for i in range(40))  # unlinked notes
+    config = Config().layout
+    for dim in (2, 3):
+        positions = _packed_layout(graph, config, dim)
+        lengths = sorted(math.dist(positions[u], positions[v]) for u, v in graph.edges())
+        assert lengths[len(lengths) // 2] == pytest.approx(config.link_length, rel=0.15)
+        names = list(positions)
+        closest = min(
+            math.dist(positions[p], positions[q])
+            for i, p in enumerate(names)
+            for q in names[i + 1 :]
+            if not graph.has_edge(p, q) and {p, q} & {f"lone{i}" for i in range(40)}
+        )
+        assert closest >= 0.6 * config.link_length
+
+
 def test_provenance_survives_to_the_detail_panel(service):
     detail = service.node_detail("https://example.org/hummus")
     assert all(row["graph"] == "Recipes/hummus.md" for row in detail["outgoing"])

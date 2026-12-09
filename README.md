@@ -91,6 +91,32 @@ every file in the vault, the way Obsidian resolves it. An embed whose file
 exists produces no node, no edge and no warning — only an embed naming a file
 the vault does not hold is flagged as dangling.
 
+## Selecting a node
+
+Click a node, a search result, or a link in the detail panel to select it.
+
+- **Lineage stays lit, the rest dims.** Everything the node reaches by following
+  edges forward, everything that reaches it, and the edges on those paths keep
+  their colour. The rest of the graph fades but stays visible.
+- **A ring marks the selection** in both 3D and 2D.
+- **The camera swings round to the node.** It orbits to the clearest view of
+  the node, preferring one from outside the graph with its neighbours behind
+  it, even if it was on the far side. The selected node and its ring are always
+  drawn on top, so a neighbour in a dense cluster cannot hide it. It frames everything up to two edges away, centred in the area the
+  detail panel leaves uncovered. Touching the mouse or wheel stops it.
+- **The detail panel resizes.** Drag its left edge, or focus the edge and use
+  the arrow keys (Shift for bigger steps). It cannot go narrower than its
+  default width.
+- **The search box empties** when you select a node any other way. Picking a
+  search result keeps the query.
+- Close the panel (✕) or press **Esc** to clear the selection.
+- **Depth fades from the point you are looking at.** Nodes in front of it
+  keep full colour; nodes behind it fade out with distance.
+
+Hovering waits about a third of a second before the tooltip and the readout
+react, so sweeping across the graph does not flicker. A click still registers
+if the pointer moves a few pixels during the press.
+
 ## Commands
 
 ```sh
@@ -130,7 +156,7 @@ tool emits for every note so the view can link a node back to its file.
 ## Tests
 
 ```sh
-uv run pytest -q                                   # 24 tests
+uv run pytest -q                                   # 25 tests
 VAULT_LD_REPO=../vault-ld uv run pytest -q         # + parity vs the reference exporter
 ```
 
@@ -141,8 +167,14 @@ what tells you when the spec moves.
 
 ## Notes on scale
 
-Layout runs server-side and is cached against a hash of the graph structure, so
-it happens once per structural change rather than once per page load. The client
+Edges have the same length at any vault size (`layout.link_length`, default
+28). Each connected group of notes is laid out on its own and packed around the
+largest, with unlinked notes filling in around them. The graph grows with the
+vault rather than being squeezed into a fixed box.
+
+Layout runs server-side and is cached against a hash of the graph structure and
+the layout settings, so it happens once per structural or settings change rather
+than once per page load. The client
 pins every node to its baked coordinates and never simulates.
 
 Measured on a synthetic 2,000-note vault (7,936 edges, 15,936 triples):
